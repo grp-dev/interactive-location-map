@@ -1,37 +1,39 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { type Location, type InsertLocation } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  // Location operations
+  getLocations(): Promise<Location[]>;
+  addLocations(locations: InsertLocation[]): Promise<Location[]>;
+  clearLocations(): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private locations: Map<string, Location>;
 
   constructor() {
-    this.users = new Map();
+    this.locations = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getLocations(): Promise<Location[]> {
+    return Array.from(this.locations.values());
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async addLocations(insertLocations: InsertLocation[]): Promise<Location[]> {
+    const locations: Location[] = insertLocations.map((loc) => ({
+      ...loc,
+      id: randomUUID(),
+    }));
+    
+    locations.forEach((location) => {
+      this.locations.set(location.id, location);
+    });
+    
+    return locations;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async clearLocations(): Promise<void> {
+    this.locations.clear();
   }
 }
 
