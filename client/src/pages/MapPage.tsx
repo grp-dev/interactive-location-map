@@ -5,7 +5,8 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import UploadZone from '@/components/UploadZone';
 import TagFilter from '@/components/TagFilter';
 import MapView from '@/components/MapView';
-import type { Location, ParsedCSVData } from '@/types/location';
+import { apiRequest } from '@/lib/queryClient';
+import type { Location, ParsedCSVData } from '@shared/schema';
 
 export default function MapPage() {
   const [locations, setLocations] = useState<Location[]>([]);
@@ -19,15 +20,20 @@ export default function MapPage() {
     setAllTags(data.allTags);
     setSelectedTags([]);
     setFileName('locations.csv');
-    console.log(`Loaded ${data.locations.length} locations`);
+    console.log(`Loaded ${data.locations.length} locations with ${data.allTags.length} unique tags`);
   };
 
-  const handleClearData = () => {
-    setLocations([]);
-    setAllTags([]);
-    setSelectedTags([]);
-    setFileName(null);
-    console.log('Cleared all data');
+  const handleClearData = async () => {
+    try {
+      await apiRequest('DELETE', '/api/locations');
+      setLocations([]);
+      setAllTags([]);
+      setSelectedTags([]);
+      setFileName(null);
+      console.log('Cleared all data');
+    } catch (error) {
+      console.error('Failed to clear data:', error);
+    }
   };
 
   const handleTagToggle = (tag: string) => {

@@ -3,7 +3,8 @@ import { Upload, FileText, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import Papa from 'papaparse';
-import type { Location, ParsedCSVData } from '@/types/location';
+import { apiRequest } from '@/lib/queryClient';
+import type { Location, ParsedCSVData, InsertLocation } from '@shared/schema';
 
 interface UploadZoneProps {
   onDataParsed: (data: ParsedCSVData) => void;
@@ -16,17 +17,16 @@ export default function UploadZone({ onDataParsed, currentFileName, onClear }: U
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const processCSV = useCallback((file: File) => {
+  const processCSV = useCallback(async (file: File) => {
     setIsProcessing(true);
     setError(null);
     
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
-      complete: (results) => {
+      complete: async (results) => {
         try {
-          const locations: Location[] = [];
-          const tagsSet = new Set<string>();
+          const insertLocations: InsertLocation[] = [];
           
           results.data.forEach((row: any, index: number) => {
             const lat = parseFloat(row.latitude || row.lat);
@@ -41,32 +41,29 @@ export default function UploadZone({ onDataParsed, currentFileName, onClear }: U
               row.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : 
               ['Uncategorized'];
             
-            tags.forEach((tag: string) => tagsSet.add(tag));
-            
-            locations.push({
-              id: `${index}-${Date.now()}`,
+            insertLocations.push({
               name: row.name || row.title || `Location ${index + 1}`,
               latitude: lat,
               longitude: lng,
               tags,
               description: row.description || row.desc || '',
-              ...row
             });
           });
           
-          if (locations.length === 0) {
+          if (insertLocations.length === 0) {
             setError('No valid locations found in CSV. Please ensure latitude and longitude columns exist.');
             setIsProcessing(false);
             return;
           }
           
-          onDataParsed({
-            locations,
-            allTags: Array.from(tagsSet).sort()
-          });
+          // Send to backend
+          const response = await apiRequest('POST', '/api/locations', insertLocations);
+          const data = await response.json();
           
+          onDataParsed(data);
           setIsProcessing(false);
         } catch (err) {
+          console.error('Error processing CSV:', err);
           setError('Error processing CSV file. Please check the format.');
           setIsProcessing(false);
         }
